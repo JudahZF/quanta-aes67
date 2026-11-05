@@ -1,0 +1,24 @@
+[package]
+name = "quanta-aes67"
+description = "Sans-IO AES67 for Quanta apps: RTP, L16/L24, SDP, SAP, the receive buffer and the packetiser."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+authors = ["Judah Fuller"]
+
+[dependencies]
+thiserror = "2.0"
+
+[dev-dependencies]
+assert_no_alloc = "1.1"
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
