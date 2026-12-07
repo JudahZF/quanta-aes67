@@ -19,6 +19,9 @@
 //! sample is complete), one block (the caller reads B frames at its
 //! start) and the network and scheduling jitter: see [`minimum_latency`].
 
+use alloc::vec;
+use alloc::vec::Vec;
+
 use crate::pcm::Encoding;
 use crate::rtp::{MAX_PAYLOAD, RtpHeader};
 use crate::sdp::StreamDescription;

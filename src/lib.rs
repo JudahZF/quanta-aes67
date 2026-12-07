@@ -30,6 +30,13 @@
 //! [`receiver::Receiver`] and [`packetiser::Packetiser`] allocate only in
 //! `new`. Their other methods do not allocate, lock or do I/O, so a
 //! real-time thread can call them for each packet and each block.
+//!
+//! The crate is `no_std` outside its tests, so the compiler keeps it
+//! sans-IO: it has no sockets, threads, files, clocks or locks to use.
+
+#![cfg_attr(not(test), no_std)]
+
+extern crate alloc;
 
 pub mod packetiser;
 pub mod pcm;

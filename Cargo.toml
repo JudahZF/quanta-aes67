@@ -8,7 +8,7 @@ license = "MIT OR Apache-2.0"
 authors = ["Judah Fuller"]
 
 [dependencies]
-thiserror = "2.0"
+thiserror = { version = "2.0", default-features = false }
 
 [dev-dependencies]
 assert_no_alloc = "1.1"

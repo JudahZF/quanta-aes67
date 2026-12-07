@@ -15,6 +15,9 @@
 //! takes to send. The AES67 receiver's link offset must cover that: the
 //! caller declares P as its added latency.
 
+use alloc::vec;
+use alloc::vec::Vec;
+
 use crate::pcm::encode_l24;
 use crate::rtp::{HEADER_LEN, MAX_PAYLOAD, RtpHeader};
 use crate::time::{MediaTime, PacketTime, SampleRate, rtp_timestamp};

@@ -8,6 +8,9 @@
 //! stream, make a [`StreamDescription`] and write it with its
 //! [`Display`](fmt::Display) implementation (`to_string`).
 
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
 use core::fmt;
 use core::net::{Ipv4Addr, SocketAddrV4};
 

@@ -10,6 +10,7 @@
 //! Tunnel media time has the same definition (Tunnel 02-timing section
 //! 2.2), so a Tunnel caller converts with `MediaTime(tunnel_time.0)`.
 
+use alloc::string::String;
 use core::fmt;
 use core::str::FromStr;
 use core::time::Duration;

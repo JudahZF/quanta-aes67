@@ -25,6 +25,7 @@
 //! [`ANNOUNCE_INTERVAL`] and when the text changes. To end it, write the
 //! same message with [`SapKind::Delete`].
 
+use alloc::vec::Vec;
 use core::net::{Ipv4Addr, SocketAddrV4};
 use core::time::Duration;
 
