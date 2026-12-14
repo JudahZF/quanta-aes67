@@ -99,14 +99,8 @@ impl Receiver {
     /// A receiver for `stream` with declared latency `latency` samples,
     /// read in blocks of at most `block` frames. Allocates the buffer:
     /// `latency` plus two of the largest packets plus one block.
-    ///
-    /// # Panics
-    ///
-    /// When `stream` has 0 channels. [`StreamDescription::parse`] never
-    /// gives 0.
     pub fn new(stream: &StreamDescription, latency: u64, block: usize) -> Self {
-        let channels = usize::from(stream.channels);
-        assert_ne!(channels, 0, "an AES67 stream has at least one channel");
+        let channels = usize::from(stream.channels.get());
         let largest = (MAX_PAYLOAD / (stream.encoding.bytes() * channels)).max(1) as u64;
         let slots = usize::try_from(latency + 2 * largest + block as u64).unwrap_or(usize::MAX);
         Self {
@@ -249,6 +243,7 @@ impl Receiver {
 #[cfg(test)]
 mod tests {
     use core::net::{Ipv4Addr, SocketAddrV4};
+    use core::num::NonZeroU16;
 
     use super::*;
     use crate::rtp::HEADER_LEN;
@@ -277,7 +272,7 @@ mod tests {
             payload_type: 97,
             encoding,
             rate: 48_000,
-            channels: 2,
+            channels: NonZeroU16::new(2).unwrap(),
             packet_time: PacketTime::Us125,
             reference: None,
             media_clock_offset: OFFSET,

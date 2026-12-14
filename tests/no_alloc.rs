@@ -4,6 +4,7 @@
 
 use std::hint::black_box;
 use std::net::{Ipv4Addr, SocketAddrV4};
+use std::num::NonZeroU16;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use quanta_aes67::packetiser::Packetiser;
@@ -18,7 +19,7 @@ static ALLOCATOR: AllocDisabler = AllocDisabler;
 /// A block larger than a Tunnel host cycle, as an engine uses.
 const BLOCK: usize = 64;
 /// The most channels that fit a 1 ms packet at 96 kHz.
-const CHANNELS: u16 = 5;
+const CHANNELS: NonZeroU16 = NonZeroU16::new(5).unwrap();
 const PAYLOAD_TYPE: u8 = 97;
 /// A start near a 32-bit wrap of the RTP timestamp.
 const START: u64 = (3 << 32) - 1_000;
@@ -54,7 +55,7 @@ fn packetiser_and_receiver_are_allocation_free() {
             let latency = 2 * minimum_latency(packet_time, rate, BLOCK);
             let mut receiver = Receiver::new(&stream(rate, packet_time), latency, BLOCK);
             let mut packetiser = Packetiser::new(CHANNELS, packet_time, PAYLOAD_TYPE, 1, 0);
-            let mut block = vec![0; BLOCK * usize::from(CHANNELS)];
+            let mut block = vec![0; BLOCK * usize::from(CHANNELS.get())];
             let mut sent = 0;
             let mut presented = 0;
             assert_no_alloc(|| {

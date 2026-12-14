@@ -17,6 +17,7 @@
 
 use alloc::vec;
 use alloc::vec::Vec;
+use core::num::NonZeroU16;
 
 use crate::pcm::encode_l24;
 use crate::rtp::{HEADER_LEN, MAX_PAYLOAD, RtpHeader};
@@ -30,7 +31,7 @@ use crate::time::{MediaTime, PacketTime, SampleRate, rtp_timestamp};
 )]
 pub struct PayloadTooLarge {
     /// The channels of the stream.
-    pub channels: u16,
+    pub channels: NonZeroU16,
     /// The packet time of the stream.
     pub packet_time: PacketTime,
     /// The sample rate.
@@ -46,11 +47,11 @@ pub struct PayloadTooLarge {
 ///
 /// [`PayloadTooLarge`] when it does not.
 pub fn check_payload(
-    channels: u16,
+    channels: NonZeroU16,
     packet_time: PacketTime,
     rate: SampleRate,
 ) -> Result<(), PayloadTooLarge> {
-    let bytes = 3 * usize::from(channels) * packet_time.frames(rate);
+    let bytes = 3 * usize::from(channels.get()) * packet_time.frames(rate);
     if bytes <= MAX_PAYLOAD {
         Ok(())
     } else {
@@ -75,7 +76,7 @@ pub struct TxCounters {
 /// The send state of one AES67 stream.
 #[derive(Clone, Debug)]
 pub struct Packetiser {
-    channels: usize,
+    channels: NonZeroU16,
     packet_time: PacketTime,
     /// Frames per packet; 0 until [`Packetiser::start`].
     frames: usize,
@@ -93,20 +94,14 @@ impl Packetiser {
     /// A packetiser for `channels` channels, with the RTP payload type,
     /// SSRC and first sequence number. Allocates the largest packet, so
     /// that the other methods do not allocate.
-    ///
-    /// # Panics
-    ///
-    /// When `channels` is 0.
     pub fn new(
-        channels: u16,
+        channels: NonZeroU16,
         packet_time: PacketTime,
         payload_type: u8,
         ssrc: u32,
         sequence: u16,
     ) -> Self {
-        assert_ne!(channels, 0, "an AES67 stream has at least one channel");
-        let channels = usize::from(channels);
-        let largest = 3 * channels * packet_time.frames(SampleRate::Hz96000);
+        let largest = 3 * usize::from(channels.get()) * packet_time.frames(SampleRate::Hz96000);
         Self {
             channels,
             packet_time,
@@ -132,11 +127,7 @@ impl Packetiser {
     /// [`PayloadTooLarge`]: the packetiser stays stopped.
     pub fn start(&mut self, rate: SampleRate) -> Result<(), PayloadTooLarge> {
         self.frames = 0;
-        check_payload(
-            u16::try_from(self.channels).unwrap_or(u16::MAX),
-            self.packet_time,
-            rate,
-        )?;
+        check_payload(self.channels, self.packet_time, rate)?;
         self.frames = self.packet_time.frames(rate);
         self.reset();
         Ok(())
@@ -155,7 +146,8 @@ impl Packetiser {
         if self.frames == 0 {
             return;
         }
-        for (frame, time) in interleaved.chunks_exact(self.channels).zip(time.0..) {
+        let channels = usize::from(self.channels.get());
+        for (frame, time) in interleaved.chunks_exact(channels).zip(time.0..) {
             if self.filled > 0 && time != self.first + self.filled as u64 {
                 self.counters.dropped += self.filled as u64;
                 self.filled = 0;
@@ -166,7 +158,7 @@ impl Packetiser {
                 }
                 self.first = time;
             }
-            let at = HEADER_LEN + 3 * self.channels * self.filled;
+            let at = HEADER_LEN + 3 * channels * self.filled;
             let bytes = self.datagram[at..].chunks_exact_mut(3);
             for (sample, bytes) in frame.iter().zip(bytes) {
                 bytes.copy_from_slice(&encode_l24(*sample));
@@ -179,7 +171,7 @@ impl Packetiser {
                     .split_first_chunk_mut()
                     .unwrap_or_else(|| unreachable!());
                 self.header.write(header);
-                send(&self.datagram[..HEADER_LEN + 3 * self.channels * self.frames]);
+                send(&self.datagram[..HEADER_LEN + 3 * channels * self.frames]);
                 self.header.sequence = self.header.sequence.wrapping_add(1);
                 self.header.marker = false;
                 self.counters.packets += 1;
@@ -201,6 +193,9 @@ impl Packetiser {
 mod tests {
     use super::*;
 
+    const TWO: NonZeroU16 = NonZeroU16::new(2).unwrap();
+    const EIGHT: NonZeroU16 = NonZeroU16::new(8).unwrap();
+
     /// Frames of two channels from media time `start`: channel c of frame
     /// f holds (start + f) × 10 + c.
     fn frames(start: u64, count: u64) -> Vec<i32> {
@@ -217,7 +212,7 @@ mod tests {
     /// its first frame as timestamp, and its frames as L24.
     #[test]
     fn cycles_become_aligned_packets() {
-        let mut packetiser = Packetiser::new(2, PacketTime::Us125, 97, 0xABCD, u16::MAX);
+        let mut packetiser = Packetiser::new(TWO, PacketTime::Us125, 97, 0xABCD, u16::MAX);
         packetiser.start(SampleRate::Hz48000).unwrap();
         let base = (1 << 32) - 7;
         let mut sent = Vec::new();
@@ -260,7 +255,7 @@ mod tests {
     /// partial packet, and sending starts again at the next boundary.
     #[test]
     fn a_gap_drops_the_partial_packet() {
-        let mut packetiser = Packetiser::new(2, PacketTime::Ms1, 97, 1, 0);
+        let mut packetiser = Packetiser::new(TWO, PacketTime::Ms1, 97, 1, 0);
         packetiser.start(SampleRate::Hz48000).unwrap();
         let mut timestamps = Vec::new();
         for time in [480, 504, 528, 576, 600, 624] {
@@ -283,10 +278,10 @@ mod tests {
     #[test]
     fn refuses_payloads_over_the_limit() {
         assert_eq!(
-            check_payload(8, PacketTime::Ms1, SampleRate::Hz48000),
+            check_payload(EIGHT, PacketTime::Ms1, SampleRate::Hz48000),
             Ok(())
         );
-        let mut packetiser = Packetiser::new(8, PacketTime::Ms1, 97, 1, 0);
+        let mut packetiser = Packetiser::new(EIGHT, PacketTime::Ms1, 97, 1, 0);
         let error = packetiser.start(SampleRate::Hz96000).unwrap_err();
         assert_eq!(error.bytes, 2304);
         let mut sent = 0;

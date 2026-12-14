@@ -13,6 +13,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 use core::net::{Ipv4Addr, SocketAddrV4};
+use core::num::NonZeroU16;
 
 use crate::pcm::Encoding;
 use crate::time::PacketTime;
@@ -112,7 +113,7 @@ pub struct StreamDescription {
     /// The clock rate of `a=rtpmap`: the sample rate.
     pub rate: u32,
     /// The channels of `a=rtpmap`; 1 when not given.
-    pub channels: u16,
+    pub channels: NonZeroU16,
     /// `a=ptime`.
     pub packet_time: PacketTime,
     /// `a=ts-refclk:ptp=...`, when it names a PTP clock.
@@ -256,12 +257,8 @@ impl<'a> Parsed<'a> {
             .and_then(|rate| rate.parse().ok())
             .ok_or_else(bad_map)?;
         let channels = match parts.next() {
-            Some(channels) => channels
-                .parse()
-                .ok()
-                .filter(|&count| count > 0)
-                .ok_or_else(bad_map)?,
-            None => 1,
+            Some(channels) => channels.parse().map_err(|_| bad_map())?,
+            None => NonZeroU16::MIN,
         };
         let packet_time = self.packet_time.ok_or(SdpError::Missing("a=ptime"))?;
         let packet_time = PacketTime::from_sdp(packet_time)
@@ -396,7 +393,7 @@ a=mediaclk:direct=963214424
             payload_type: 96,
             encoding: Encoding::L24,
             rate: 48_000,
-            channels: 8,
+            channels: NonZeroU16::new(8).unwrap(),
             packet_time: PacketTime::Ms1,
             reference: Some(PtpReference {
                 grandmaster: Some(ClockIdentity([
@@ -457,6 +454,11 @@ a=mediaclk:direct=963214424
                 "a=ptime:1",
                 "a=ptime:0.25",
                 SdpError::PacketTime("0.25".into()),
+            ),
+            (
+                "a=rtpmap:96 L24/48000/8",
+                "a=rtpmap:96 L24/48000/0",
+                SdpError::Line("a=rtpmap:96 L24/48000/0".into()),
             ),
             (
                 "a=mediaclk:direct=963214424\n",
