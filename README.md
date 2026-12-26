@@ -21,18 +21,6 @@ The code came from `qubit-io-core` (Qubit IO role, phase IO-1). It has no depend
 - **No sample-rate conversion.** It sends at 48 or 96 kHz. A received SDP at another rate parses; the caller rejects it.
 - No ST 2022-7, no NMOS, no RTSP or mDNS discovery, no unicast streams, no IPv6. SAP authentication, encryption and compression are not supported.
 
-## Modules
-
-| Module | Contents |
-| --- | --- |
-| `time` | `MediaTime`, `SampleRate` (48 and 96 kHz), `rtp_timestamp`, `media_time`, `PacketTime` (1 ms, 125 µs). |
-| `rtp` | `RtpHeader::parse` and `write`, `HEADER_LEN`, `MAX_PAYLOAD` (1440 bytes), `MAX_DATAGRAM` (1500 bytes). |
-| `pcm` | `Encoding` (L16, L24) with `decode`, and `encode_l24`. |
-| `sdp` | `StreamDescription` with `parse` and `Display`, `Origin`, `PtpReference`, `ClockIdentity`, `SdpError`. |
-| `sap` | `SapMessage` with `parse` and `write`, `SapKind`, `message_hash`, `SAP_ADDRESS`, `ANNOUNCE_INTERVAL`. |
-| `receiver` | `Receiver` (`receive`, `present`, `reset`, `counters`), `RxCounters`, `minimum_latency`. |
-| `packetiser` | `Packetiser` (`start`, `push`, `reset`, `counters`), `TxCounters`, `check_payload`. |
-
 ## Use
 
 Receive a stream that SAP announces:
@@ -61,7 +49,7 @@ A Tunnel caller converts at the boundary: `MediaTime(tunnel_time.0)`, and the Tu
 
 ## Real-time rules
 
-`Receiver::new` and `Packetiser::new` allocate. After that, `receive`, `present`, `start`, `push` and `reset` do not allocate, lock or do I/O. A real-time thread can call them for each packet and each block. `tests/no_alloc.rs` checks this with an allocation-checking allocator. SDP and SAP allocate: use them on a control thread.
+Only `new` allocates in `Receiver` and `Packetiser`; `tests/no_alloc.rs` checks this. SDP and SAP allocate: use them on a control thread.
 
 ## Build and test
 
